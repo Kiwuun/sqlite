@@ -8,6 +8,24 @@ typedef struct {
   size_t input_length;
 } input_buffer;
 
+typedef enum {
+  META_COMMAND_SUCCESS,
+  META_COMMAND_UNRECOGNIZED_COMMAND
+} meta_command_result;
+
+typedef enum {
+  PREPARE_SUCCESS,
+  PREPARE_UNRECOGNIZED_STATEMENT
+} prepare_result;
+
+typedef enum {
+  STATEMENT_INSERT,
+  STATEMENT_SELECT
+} statement_type;
+
+typedef struct {
+  statement_type type;
+} Statement;
  input_buffer* init_input_buffer() {
   input_buffer* ib = (input_buffer*)malloc(sizeof(input_buffer));
   if(ib->buffer == NULL) {
@@ -47,6 +65,38 @@ void free_input_buffer(input_buffer* ib) {
   free(ib);
 }
 
+meta_command_result do_meta_command(input_buffer* ib) {
+  if(strcmp(ib->buffer, ".exit") == 0) {
+    exit(EXIT_SUCCESS);
+  } else {
+    return META_COMMAND_UNRECOGNIZED_COMMAND;
+  }
+}
+
+prepare_result prepare_statement(input_buffer* ib, Statement* statement) {
+  if(strncmp(ib->buffer, "insert", 6) == 0) {
+    statement->type = STATEMENT_INSERT;
+    return PREPARE_SUCCESS;
+  }
+  if (strcmp(ib->buffer, "select") == 0) {
+    statement->type = STATEMENT_SELECT;
+    return PREPARE_SUCCESS;
+  }
+
+  return PREPARE_UNRECOGNIZED_STATEMENT;
+}
+
+void execute_statement(Statement* statement) {
+  switch (statement->type) {
+    case (STATEMENT_INSERT):
+      printf("This is where we would do an insert.\n");
+      break;
+    case (STATEMENT_SELECT):
+      printf("This is where we would do a select.\n");
+      break;
+  }
+}
+
 int main(void) {
   input_buffer* ib = init_input_buffer();
 
@@ -55,10 +105,27 @@ int main(void) {
     read_input(ib);
 
     if(strcmp(ib->buffer, ".exit") == 0) {
-      close_input_buffer(ib);
-      exit(EXIT_SUCCESS);
-    } else {
-      printf("Unknown command '%s'\n", ib->buffer);
+      if(ib->buffer[0] == '.') {
+        switch(do_meta_command(ib)) {
+          case (META_COMMAND_SUCCESS):
+            continue;
+          case (META_COMMAND_UNRECOGNIZED_COMMAND):
+            printf("Unrecognized commans '%s'\n", ib->buffer);
+            continue;
+        }
+      }
+
+      Statement statement;
+      switch(prepare_statement(ib, &statement)) {
+        case (PREPARE_SUCCESS):
+          break;
+        case (PREPARE_UNRECOGNIZED_STATEMENT):
+          printf("Unrecognized keyword at start of '%s'\n", ib->buffer);
+          continue;
+      }
+
+      execute_statement(&statement);
+      printf("Executed\n");
     }
   }
   return 0;
