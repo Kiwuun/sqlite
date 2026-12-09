@@ -10,7 +10,6 @@ typedef struct {
 
  input_buffer* init_input_buffer() {
   input_buffer* ib = (input_buffer*)malloc(sizeof(input_buffer));
-  ib->buffer = malloc(100 + 1);
   if(ib->buffer == NULL) {
     printf("Unsuccesful buffer init\n");
     exit(EXIT_FAILURE);
