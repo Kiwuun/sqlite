@@ -1,0 +1,5 @@
+# Compiled C output
+*.o
+*.out
+*.exe
+a.out
