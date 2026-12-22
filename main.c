@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 typedef struct {
   char* buffer;
@@ -15,7 +16,8 @@ typedef enum {
 
 typedef enum {
   PREPARE_SUCCESS,
-  PREPARE_UNRECOGNIZED_STATEMENT
+  PREPARE_UNRECOGNIZED_STATEMENT,
+  PREPARSE_SYNTAX_ERROR
 } prepare_result;
 
 typedef enum {
@@ -23,15 +25,28 @@ typedef enum {
   STATEMENT_SELECT
 } statement_type;
 
+// ROW AND COLUMN INFORMATION
+#define COLUMN_USERNAME_SIZE 32
+#define COLUMN_EMAIL_SIZE 255
+
+typedef struct {
+  uint32_t id;
+  char username[COLUMN_USERNAME_SIZE];
+  char email[COLUMN_EMAIL_SIZE];
+} Row;
+
 typedef struct {
   statement_type type;
+  Row row_to_insert;
 } Statement;
+
  input_buffer* init_input_buffer() {
   input_buffer* ib = (input_buffer*)malloc(sizeof(input_buffer));
-  if(ib->buffer == NULL) {
+  if(ib == NULL) {
     printf("Unsuccesful buffer init\n");
     exit(EXIT_FAILURE);
   }
+  ib->buffer = NULL;
   ib->buffer_length = 0;
   ib->input_length = 0;
 
@@ -76,6 +91,11 @@ meta_command_result do_meta_command(input_buffer* ib) {
 prepare_result prepare_statement(input_buffer* ib, Statement* statement) {
   if(strncmp(ib->buffer, "insert", 6) == 0) {
     statement->type = STATEMENT_INSERT;
+    int args_assigned = sscanf(ib->buffer, "insert %d %s %s", &(statement->row_to_insert.id),
+        statement->row_to_insert.username, statement->row_to_insert.email);
+    if(args_assigned < 3) {
+      return PREPARSE_SYNTAX_ERROR;
+    }
     return PREPARE_SUCCESS;
   }
   if (strcmp(ib->buffer, "select") == 0) {
@@ -104,16 +124,15 @@ int main(void) {
     print_prompt();
     read_input(ib);
 
-    if(strcmp(ib->buffer, ".exit") == 0) {
-      if(ib->buffer[0] == '.') {
-        switch(do_meta_command(ib)) {
-          case (META_COMMAND_SUCCESS):
-            continue;
-          case (META_COMMAND_UNRECOGNIZED_COMMAND):
-            printf("Unrecognized commans '%s'\n", ib->buffer);
-            continue;
-        }
+    if(ib->buffer[0] == '.') {
+      switch(do_meta_command(ib)) {
+        case (META_COMMAND_SUCCESS):
+          continue;
+        case (META_COMMAND_UNRECOGNIZED_COMMAND):
+          printf("Unrecognized commans '%s'\n", ib->buffer);
+          continue;
       }
+    }
 
       Statement statement;
       switch(prepare_statement(ib, &statement)) {
@@ -127,6 +146,5 @@ int main(void) {
       execute_statement(&statement);
       printf("Executed\n");
     }
-  }
   return 0;
 }
