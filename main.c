@@ -28,12 +28,22 @@ typedef enum {
 // ROW AND COLUMN INFORMATION
 #define COLUMN_USERNAME_SIZE 32
 #define COLUMN_EMAIL_SIZE 255
+#define size_of_attribute(Struct, Attribute) sizeof(((Struct*)0)->Attribute)
 
 typedef struct {
   uint32_t id;
   char username[COLUMN_USERNAME_SIZE];
   char email[COLUMN_EMAIL_SIZE];
 } Row;
+
+// More general row information
+const uint32_t ID_SIZE = size_of_attribute(Row, id);
+const uint32_t USERNAME_SIZE = size_of_attribute(Row, username);
+const uint32_t EMAIL_SIZE = size_of_attribute(Row, email);
+const uint32_t ID_OFFSET = 0;
+const uint32_t USERNAME_OFFSET = ID_OFFSET + ID_SIZE;
+const uint32_t EMAIL_OFFSET = USERNAME_OFFSET + USERNAME_SIZE;
+const uint32_t ROW_SIZE = ID_SIZE + USERNAME_SIZE + EMAIL_SIZE;
 
 typedef struct {
   statement_type type;
@@ -91,6 +101,7 @@ meta_command_result do_meta_command(input_buffer* ib) {
 prepare_result prepare_statement(input_buffer* ib, Statement* statement) {
   if(strncmp(ib->buffer, "insert", 6) == 0) {
     statement->type = STATEMENT_INSERT;
+    // Parse insert statement params "insert 1 kiwi gmail@gmail.com" into the statement
     int args_assigned = sscanf(ib->buffer, "insert %d %s %s", &(statement->row_to_insert.id),
         statement->row_to_insert.username, statement->row_to_insert.email);
     if(args_assigned < 3) {
